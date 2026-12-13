@@ -196,11 +196,11 @@ private final class BufferedHandler: ChannelInboundHandler, @unchecked Sendable 
 		for (k, v) in reply.headers { headers.add(name: k, value: v) }
 		headers.replaceOrAdd(name: "content-length", value: String(reply.body.count))
 		if !keepAlive { headers.replaceOrAdd(name: "connection", value: "close") }
-		channel.write(NIOAny(HTTPServerResponsePart.head(HTTPResponseHead(version: .http1_1, status: HTTPResponseStatus(statusCode: reply.status), headers: headers))), promise: nil)
+		channel.write(HTTPServerResponsePart.head(HTTPResponseHead(version: .http1_1, status: HTTPResponseStatus(statusCode: reply.status), headers: headers)), promise: nil)
 		var buf = channel.allocator.buffer(capacity: reply.body.count)
 		buf.writeBytes(reply.body)
-		channel.write(NIOAny(HTTPServerResponsePart.body(.byteBuffer(buf))), promise: nil)
-		channel.writeAndFlush(NIOAny(HTTPServerResponsePart.end(nil))).whenComplete { _ in
+		channel.write(HTTPServerResponsePart.body(.byteBuffer(buf)), promise: nil)
+		channel.writeAndFlush(HTTPServerResponsePart.end(nil)).whenComplete { _ in
 			if !keepAlive { channel.close(promise: nil) }
 		}
 	}

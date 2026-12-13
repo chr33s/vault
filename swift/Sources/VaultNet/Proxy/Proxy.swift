@@ -45,7 +45,7 @@ public final class ProxyServer: @unchecked Sendable {
 					let enc = HTTPResponseEncoder()
 					let dec = ByteToMessageHandler(HTTPRequestDecoder(leftOverBytesStrategy: .forwardBytes))
 					let handler = ProxyHandler(core: core, encoder: enc, decoder: dec)
-					return channel.pipeline.addHandlers([enc, dec, handler])
+					return channel.eventLoop.makeCompletedFuture { try channel.pipeline.syncOperations.addHandlers([enc, dec, handler]) }
 				}
 				.bind(host: "127.0.0.1", port: port).get()
 			return ProxyServer(group: group, channel: ch, core: core)
@@ -189,11 +189,11 @@ final class ProxyHandler: ChannelInboundHandler, @unchecked Sendable {
 		h.add(name: "content-type", value: "text/plain")
 		h.add(name: "content-length", value: String(payload.count))
 		if !keepAlive { h.add(name: "connection", value: "close") }
-		channel.write(NIOAny(HTTPServerResponsePart.head(HTTPResponseHead(version: .http1_1, status: HTTPResponseStatus(statusCode: status), headers: h))), promise: nil)
+		channel.write(HTTPServerResponsePart.head(HTTPResponseHead(version: .http1_1, status: HTTPResponseStatus(statusCode: status), headers: h)), promise: nil)
 		var buf = channel.allocator.buffer(capacity: payload.count)
 		buf.writeBytes(payload)
-		channel.write(NIOAny(HTTPServerResponsePart.body(.byteBuffer(buf))), promise: nil)
-		channel.writeAndFlush(NIOAny(HTTPServerResponsePart.end(nil))).whenComplete { _ in
+		channel.write(HTTPServerResponsePart.body(.byteBuffer(buf)), promise: nil)
+		channel.writeAndFlush(HTTPServerResponsePart.end(nil)).whenComplete { _ in
 			if !keepAlive { channel.close(promise: nil) }
 		}
 	}
@@ -333,23 +333,23 @@ final class ProxyHandler: ChannelInboundHandler, @unchecked Sendable {
 		}
 		if !keepAlive { headers.replaceOrAdd(name: "connection", value: "close") }
 		do {
-			try await channel.writeAndFlush(NIOAny(HTTPServerResponsePart.head(HTTPResponseHead(version: .http1_1, status: resp.status, headers: headers)))).get()
+			try await channel.writeAndFlush(HTTPServerResponsePart.head(HTTPResponseHead(version: .http1_1, status: resp.status, headers: headers))).get()
 			if !bodyless {
 				let stream = core.scrubber.stream()
 				for try await chunk in resp.body {
 					if scrub {
 						let d = stream.feed(Data(chunk.readableBytesView))
-						if !d.isEmpty { try await channel.writeAndFlush(NIOAny(HTTPServerResponsePart.body(.byteBuffer(ByteBuffer(bytes: d))))).get() }
+						if !d.isEmpty { try await channel.writeAndFlush(HTTPServerResponsePart.body(.byteBuffer(ByteBuffer(bytes: d)))).get() }
 					} else {
-						try await channel.writeAndFlush(NIOAny(HTTPServerResponsePart.body(.byteBuffer(chunk)))).get()
+						try await channel.writeAndFlush(HTTPServerResponsePart.body(.byteBuffer(chunk))).get()
 					}
 				}
 				if scrub {
 					let tail = stream.flush()
-					if !tail.isEmpty { try await channel.writeAndFlush(NIOAny(HTTPServerResponsePart.body(.byteBuffer(ByteBuffer(bytes: tail))))).get() }
+					if !tail.isEmpty { try await channel.writeAndFlush(HTTPServerResponsePart.body(.byteBuffer(ByteBuffer(bytes: tail)))).get() }
 				}
 			}
-			try await channel.writeAndFlush(NIOAny(HTTPServerResponsePart.end(nil))).get()
+			try await channel.writeAndFlush(HTTPServerResponsePart.end(nil)).get()
 			return keepAlive
 		} catch {
 			return false  // headers already sent: the status cannot change; drop the connection
@@ -392,7 +392,7 @@ final class ProxyHandler: ChannelInboundHandler, @unchecked Sendable {
 		let dec2Box = NIOLoopBound(dec2, eventLoop: channel.eventLoop)
 		// Swap the plaintext HTTP codec for TLS + a fresh inner HTTP codec; this handler
 		// stays last and keeps serving decrypted requests in `tunneled` mode.
-		pipeline.removeHandler(decoder).flatMap { pipeline.removeHandler(self.encoder) }
+		pipeline.syncOperations.removeHandler(decoder).flatMap { pipeline.syncOperations.removeHandler(self.encoder) }
 			.flatMap { () -> EventLoopFuture<Void> in
 				// On this channel's loop: the synchronous pipeline API needs no Sendable handlers.
 				do {

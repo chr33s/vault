@@ -76,7 +76,7 @@ one-time-password source:
   e.g. `vault totp gh | pbcopy`) with the countdown on stderr; `--name <field>`
   selects a different field.
 - `vault get <title>` also shows the live code inline (`otp: 123456 (expires in
-17s)`) next to the item's fields.
+  17s)`) next to the item's fields.
 
 Generation is HMAC (swift-crypto) plus a small base32 decoder:
 SHA1/SHA256/SHA512 and custom digits/period via the otpauth URI, KAT-checked

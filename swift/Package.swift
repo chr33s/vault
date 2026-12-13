@@ -16,12 +16,12 @@ let package = Package(
 		.executable(name: "vault", targets: ["VaultCLI"]),
 	],
 	dependencies: [
-		.package(url: "https://github.com/apple/swift-crypto.git", from: "3.0.0"),
-		.package(url: "https://github.com/apple/swift-nio.git", from: "2.70.0"),
-		.package(url: "https://github.com/apple/swift-nio-ssl.git", from: "2.27.0"),
-		.package(url: "https://github.com/swift-server/async-http-client.git", from: "1.21.0"),
-		.package(url: "https://github.com/apple/swift-certificates.git", from: "1.5.0"),
-		.package(url: "https://github.com/apple/swift-asn1.git", from: "1.0.0"),
+		.package(url: "https://github.com/apple/swift-crypto.git", from: "5.0.0"),
+		.package(url: "https://github.com/apple/swift-nio.git", from: "2.106.0"),
+		.package(url: "https://github.com/apple/swift-nio-ssl.git", from: "2.38.1"),
+		.package(url: "https://github.com/swift-server/async-http-client.git", from: "1.37.1"),
+		.package(url: "https://github.com/apple/swift-certificates.git", from: "1.22.0"),
+		.package(url: "https://github.com/apple/swift-asn1.git", from: "1.7.6"),
 	],
 	targets: [
 		.systemLibrary(
