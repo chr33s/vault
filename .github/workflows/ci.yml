@@ -119,13 +119,20 @@ jobs:
           swift-version: "6.4"
       - if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libsqlite3-dev pkg-config
+      # The windows-2025 image's MSVC STL (14.52+) rejects any Clang older than 22, but
+      # Swift 6.4 bundles Clang 21; opt out of the STL's version gate until Swift catches up.
+      - if: runner.os == 'Windows'
+        shell: bash
+        run: echo "SWIFT_XFLAGS=-Xcc -D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH -Xcxx -D_ALLOW_COMPILER_AND_STL_VERSION_MISMATCH" >> "$GITHUB_ENV"
       - working-directory: swift
-        run: swift build -c release
+        shell: bash
+        run: swift build -c release $SWIFT_XFLAGS
       - working-directory: swift
-        run: swift test
+        shell: bash
+        run: swift test $SWIFT_XFLAGS
       - shell: bash
         run: |
-          BIN=swift/.build/release/vault; [ -f "$BIN" ] || BIN="$(cd swift && swift build -c release --show-bin-path)/vault"
+          BIN=swift/.build/release/vault; [ -f "$BIN" ] || BIN="$(cd swift && swift build -c release $SWIFT_XFLAGS --show-bin-path)/vault"
           [ -f "$BIN" ] || BIN="$BIN.exe"
           mkdir -p dist && cp "$BIN" dist/
       - uses: actions/upload-artifact@v7
